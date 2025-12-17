@@ -1,0 +1,88 @@
+using UnityEngine.InputSystem;
+public class PlayerInputHandler : MonoBehaviour
+{
+    // Reference to the Input Action Asset created with Unity's Input System
+    // This asset contains all action maps and actions (movement, jump, etc.)
+    [Header("Input Action Asset")]
+    [SerializeField] private InputActionAsset playerControls;
+
+    // Name of the Action Map we want to use (must match the name in the Input Action Asset)
+    // In this case, it references the FPS-style player controls
+    [Header("Action Map Name Reference")]
+    [SerializeField] private string actionMapName = "Player";
+
+    // Names of individual actions inside the action map
+    // These strings must exactly match the action names in the Input Action Asset
+    [Header("Action Name References")]
+    [SerializeField] private string movement = "Movement";
+    [SerializeField] private string rotation = "Rotation";
+    [SerializeField] private string jump = "Jump";
+    [SerializeField] private string sprint = "Sprint";
+
+    // InputAction references resolved at runtime from the action map
+    private InputAction movementAction;
+    private InputAction rotationAction;
+    private InputAction jumpAction;
+    private InputAction sprintAction;
+
+    // Public read-only properties that other scripts can access
+    // These store the current input values
+    public Vector2 MovementInput { get; private set; }
+    public Vector2 RotationInput { get; private set; }
+    public bool JumpTriggered { get; private set; }
+    public bool SprintTriggered { get; private set; }
+
+    // Called when the script instance is being loaded
+    public void Awake()
+    {
+        // Find the action map by name from the Input Action Asset
+        InputActionMap mapReference = playerControls.FindActionMap(actionMapName);
+
+        // Find individual actions inside the action map
+        movementAction = mapReference.FindAction(movement);
+        rotationAction = mapReference.FindAction(rotation);
+        jumpAction = mapReference.FindAction(jump);
+        sprintAction = mapReference.FindAction(sprint);
+
+        // Subscribe to input events so values update automatically
+        SubscribeActionValuesToInputEvents();
+    }
+
+    // Subscribes to performed and canceled events for each input action
+    // This allows us to react when input starts, updates, or stops
+    private void SubscribeActionValuesToInputEvents()
+    {
+        // Movement input (typically WASD or left stick)
+        // Updates while input is performed, resets when released
+        movementAction.performed += inputInfo => MovementInput = inputInfo.ReadValue<Vector2>();
+        movementAction.canceled += inputInfo => MovementInput = Vector2.zero;
+
+        // Rotation input (mouse movement or right stick)
+        rotationAction.performed += inputInfo => RotationInput = inputInfo.ReadValue<Vector2>();
+        rotationAction.canceled += inputInfo => RotationInput = Vector2.zero;
+
+        // Jump input (button press)
+        // True while pressed, false when released
+        jumpAction.performed += inputInfo => JumpTriggered = true;
+        jumpAction.canceled += inputInfo => JumpTriggered = false;
+
+        // Sprint input (button hold)
+        // True while pressed, false when released
+        sprintAction.performed += inputInfo => SprintTriggered = true;
+        sprintAction.canceled += inputInfo => SprintTriggered = false;
+    }
+
+    // Called when the object becomes enabled and active
+    private void OnEnable()
+    {
+        // Enable the action map so it starts listening for input
+        playerControls.FindActionMap(actionMapName).Enable();
+    }
+
+    // Called when the object becomes disabled or inactive
+    private void OnDisable()
+    {
+        // Disable the action map to stop listening for input
+        playerControls.FindActionMap(actionMapName).Disable();
+    }
+}
