@@ -1,0 +1,162 @@
+public class FirstPersonController : MonoBehaviour
+{
+    // -------------------- MOVEMENT SETTINGS --------------------
+
+    // Base walking speed of the player
+    [Header("Movement Speeds")]
+    [SerializeField] private float walkSpeed = 3.0f;
+
+    // Multiplier applied to walk speed when sprinting
+    [SerializeField] private float sprintMultiplier = 2.0f;
+
+    // -------------------- JUMP SETTINGS --------------------
+
+    // Upward force applied when the player jumps
+    [Header("Jump Parameters")]
+    [SerializeField] private float jumpForce = 5.0f;
+
+    // Multiplier applied to gravity for faster/slower falling
+    [SerializeField] private float gravityMultipler = 1.0f;
+
+    // -------------------- LOOK / CAMERA SETTINGS --------------------
+
+    // Controls how sensitive mouse movement is
+    [Header("Look Parameters")]
+    [SerializeField] private float mouseSensitivity = 0.1f;
+
+    // Maximum angle the player can look up and down
+    [SerializeField] private float upDownLookRange = 80f;
+
+    // -------------------- REFERENCES --------------------
+
+    // CharacterController component used for movement and collision
+    [Header("References")]
+    [SerializeField] private CharacterController characterController;
+
+    // Camera used for first-person view
+    [SerializeField] private Camera mainCamera;
+
+    // Handles all player input (movement, look, jump, sprint)
+    [SerializeField] private PlayerInputHandler playerInputHandler;
+
+    // Stores the current movement velocity applied to the CharacterController
+    private Vector3 currentMovement;
+
+    // Tracks vertical camera rotation (looking up/down)
+    private float verticalRotation;
+
+    // Calculates current movement speed, applying sprint multiplier if sprinting
+    private float CurrentSpeed => walkSpeed * (playerInputHandler.SprintTriggered ? sprintMultiplier : 1);
+
+    // Called once when the game starts
+    private void Start()
+    {
+        // Locks the cursor to the center of the screen
+        Cursor.lockState = CursorLockMode.Locked;
+
+        // Hides the cursor for immersive FPS control
+        Cursor.visible = false;
+    }
+
+    // Called once per frame
+    private void Update()
+    {
+        // Handle player movement every frame
+        HandleMovement();
+
+        // Handle player and camera rotation every frame
+        HandleRotation();
+    }
+
+    // Converts 2D input (WASD / stick) into a normalized world-space direction
+    private Vector3 CalculateWorldDirection()
+    {
+        // Convert input into a local direction (X = left/right, Z = forward/back)
+        Vector3 inputDirection = new Vector3(
+            playerInputHandler.MovementInput.x,
+            0f,
+            playerInputHandler.MovementInput.y
+        );
+
+        // Convert local direction into world space based on player rotation
+        Vector3 worldDirection = transform.TransformDirection(inputDirection);
+
+        // Normalize to prevent faster diagonal movement
+        return worldDirection.normalized;
+    }
+
+    // Handles jumping and gravity
+    private void HandleJumping()
+    {
+        // Check if the player is standing on the ground
+        if (characterController.isGrounded)
+        {
+            // Small downward force to keep the player grounded
+            currentMovement.y = -0.5f;
+
+            // If jump input is pressed, apply upward force
+            if (playerInputHandler.JumpTriggered)
+            {
+                currentMovement.y = jumpForce;
+            }
+        }
+        else
+        {
+            // Apply gravity while the player is in the air
+            currentMovement.y += Physics.gravity.y * gravityMultipler * Time.deltaTime;
+        }
+    }
+
+    // Handles horizontal movement and applies it to the CharacterController
+    private void HandleMovement()
+    {
+        // Get movement direction relative to where the player is facing
+        Vector3 worldDirection = CalculateWorldDirection();
+
+        // Apply movement speed to X and Z directions
+        currentMovement.x = worldDirection.x * CurrentSpeed;
+        currentMovement.z = worldDirection.z * CurrentSpeed;
+
+        // Handle jumping and gravity
+        HandleJumping();
+
+        // Move the character using CharacterController
+        characterController.Move(currentMovement * Time.deltaTime);
+    }
+
+    // Rotates the player left and right (Y-axis rotation)
+    private void ApplyHorizontalRotation(float rotationAmount)
+    {
+        transform.Rotate(0, rotationAmount, 0);
+    }
+
+    // Rotates the camera up and down (X-axis rotation)
+    private void ApplyVerticalRotation(float rotationAmount)
+    {
+        // Clamp vertical rotation so the player can't flip the camera
+        verticalRotation = Mathf.Clamp(
+            verticalRotation - rotationAmount,
+            -upDownLookRange,
+            upDownLookRange
+        );
+
+        // Apply the rotation only to the camera
+        mainCamera.transform.localRotation = Quaternion.Euler(verticalRotation, 0, 0);
+    }
+
+    // Handles mouse/controller look input
+    private void HandleRotation()
+    {
+        // Horizontal mouse movement (left/right)
+        float mouseXRotation = playerInputHandler.RotationInput.x * mouseSensitivity;
+
+        // Vertical mouse movement (up/down)
+        float mouseYRotation = playerInputHandler.RotationInput.y * mouseSensitivity;
+
+        // Rotate player body horizontally
+        ApplyHorizontalRotation(mouseXRotation);
+
+        // Rotate camera vertically
+        ApplyVerticalRotation(mouseYRotation);
+    }
+}
